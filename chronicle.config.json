@@ -1,0 +1,23 @@
+{
+  "$schema": "./schema/chronicle.config.schema.json",
+  "workspaces": [{ "root": "src", "src": "." }],
+  "exclude": ["tests"],
+  "slice": {
+    "preset": "fsd-solo"
+  },
+  "imports": {
+    "workspacePrefixes": [],
+    "aliasPrefixes": []
+  },
+  "framework": {
+    "serverFnCallee": "createServerFn",
+    "routeCallee": "createFileRoute"
+  },
+  "outputs": {
+    "graph": ".chronicle/graph.json",
+    "index": ".chronicle/index.json"
+  },
+  "query": {
+    "artifactRoots": [".chronicle"]
+  }
+}

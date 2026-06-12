@@ -1,0 +1,65 @@
+{
+  "name": "chronicle-of-worlds",
+  "version": "0.1.0",
+  "description": "Call graph and agent navigation index for Feature-Sliced Design projects. Gives AI agents precise impact analysis and symbol navigation in FSD codebases.",
+  "keywords": [
+    "fsd",
+    "feature-sliced-design",
+    "ai",
+    "agent",
+    "mcp",
+    "call-graph",
+    "code-navigation",
+    "typescript",
+    "monorepo"
+  ],
+  "homepage": "https://github.com/dmitrymokienko/chronicle-of-worlds#readme",
+  "bugs": {
+    "url": "https://github.com/dmitrymokienko/chronicle-of-worlds/issues"
+  },
+  "license": "MIT",
+  "author": "Dmitry Mokienko <https://github.com/dmitrymokienko>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dmitrymokienko/chronicle-of-worlds.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "private": false,
+  "sideEffects": false,
+  "type": "module",
+  "bin": {
+    "chronicle": "./src/cli/main.mjs",
+    "chronicle-mcp": "./src/mcp/server.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./schema": "./schema/chronicle.config.schema.json"
+  },
+  "files": [
+    "src/",
+    "schema/",
+    "templates/",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/**/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "mcp": "node ./src/mcp/server.mjs",
+    "prepublishOnly": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "typescript": ">=5.0.0",
+    "zod": ">=3.0.0"
+  },
+  "devDependencies": {
+    "@types/node": ">=20.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

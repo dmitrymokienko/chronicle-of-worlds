@@ -1,0 +1,40 @@
+---
+name: agent-navigation
+description: Use when finding files, symbols, slices, or understanding project structure. Replaces manual directory traversal with targeted Chronicle lookups.
+---
+
+# Agent Navigation Index
+
+## Overview
+Flat symbol map and slice directory for FSD monorepos.
+
+📄 `index.json` (adjacent to this skill)
+
+---
+
+## Primary Workflow
+
+```bash
+chronicle query symbol useAuth
+chronicle query symbol LoginButton --slice platform/entities/auth
+chronicle query slice platform/entities/auth
+```
+
+Use grep on `index.json` only as fallback.
+
+---
+
+## Quick Reference
+
+| Action | Command |
+| :--- | :--- |
+| **Query symbol** | `chronicle query symbol <name>` |
+| **Query slice** | `chronicle query slice <sliceId>` |
+| **Filter duplicates** | `--slice`, `--app`, `--file` |
+| **Regenerate** | `chronicle index` |
+
+---
+
+## Common Mistakes
+- ❌ Barrel hopping without querying symbol first
+- ❌ Assuming symbol uniqueness — check `sliceId`

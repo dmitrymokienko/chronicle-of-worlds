@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Chronicle of Worlds Config",
+  "type": "object",
+  "properties": {
+    "workspaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["root", "src"],
+        "properties": {
+          "root": { "type": "string" },
+          "src": { "type": "string" }
+        }
+      }
+    },
+    "exclude": {
+      "type": "array",
+      "description": "Workspace subdirectory names to skip (e.g. dev tooling packages)",
+      "items": { "type": "string" }
+    },
+    "slice": {
+      "type": "object",
+      "properties": {
+        "preset": {
+          "type": "string",
+          "enum": ["fsd-monorepo", "fsd-solo"],
+          "description": "fsd-monorepo: apps/+packages/ structure. fsd-solo: single app with layers at src/{layer}/{slice}."
+        },
+        "apps": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "imports": {
+      "type": "object",
+      "properties": {
+        "workspacePrefixes": { "type": "array", "items": { "type": "string" } },
+        "aliasPrefixes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "framework": {
+      "type": "object",
+      "properties": {
+        "serverFnCallee": { "type": "string" },
+        "routeCallee": { "type": "string" }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "required": ["graph", "index"],
+      "properties": {
+        "graph": { "type": "string" },
+        "index": { "type": "string" }
+      }
+    },
+    "query": {
+      "type": "object",
+      "properties": {
+        "artifactRoots": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}
