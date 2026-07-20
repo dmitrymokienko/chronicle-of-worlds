@@ -1,6 +1,6 @@
 {
   "name": "chronicle-of-worlds",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Call graph and agent navigation index for Feature-Sliced Design projects. Gives AI agents precise impact analysis and symbol navigation in FSD codebases.",
   "keywords": [
     "fsd",

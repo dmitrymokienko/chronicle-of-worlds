@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/dmitrymokienko/chronicle-of-worlds/main/assets/logo.png" alt="chronicle-of-worlds" width="680" />
+  <img src="https://raw.githubusercontent.com/dmitrymokienko/chronicle-of-worlds/main/assets/Gemini_Generated_Image_mnhipumnhipumnhi.png" alt="chronicle-of-worlds" width="680" />
 </p>
 
 # chronicle-of-worlds
