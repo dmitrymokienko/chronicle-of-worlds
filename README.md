@@ -10,6 +10,8 @@ AI agents are blind without context. In a Feature-Sliced Design project they was
 
 Works with **solo FSD projects** (`src/{layer}/{slice}/...`) and **FSD monorepos** (`apps/*/src/...` + `packages/*/src/...`). Integrates with Cursor, Claude Code, Codex, and Kimi out of the box.
 
+Artifacts are **local and gitignored** — hooks keep them fresh; clones restore them with one command.
+
 ```bash
 npm install -D chronicle-of-worlds
 chronicle init --tools cursor,claude --preset fsd-solo
@@ -26,7 +28,7 @@ chronicle query symbol useAuth
 | **Call graph** | `graph.json` | Blast-radius analysis — who calls this, who imports it |
 | **Agent index** | `index.json` | Symbol → file/line/slice lookup without barrel-hopping |
 
-Both are plain JSON. Agents can query them via MCP tools, CLI, or direct JSON grep as fallback.
+Both are plain JSON. Agents query them via MCP tools, CLI, or direct JSON grep as fallback. They are **not** committed to git.
 
 ---
 
@@ -54,7 +56,7 @@ Requires **Node.js ≥ 20**.
 ```bash
 chronicle init --preset fsd-solo --tools cursor,claude
 # → creates chronicle.config.json with workspaces: [{ root: "src", src: "." }]
-# → writes .cursor/mcp.json and .mcp.json for Claude Code
+# → writes MCP adapters + skills; appends artifact paths to .gitignore
 chronicle graph && chronicle index
 chronicle query symbol useCurrentUser
 ```
@@ -63,10 +65,22 @@ chronicle query symbol useCurrentUser
 
 ```bash
 chronicle init --preset fsd-monorepo --tools cursor,codex,kimi
-# → creates chronicle.config.json with monorepo workspaces
+# → creates monorepo config + adapters (Kimi plugin manifest included)
 chronicle graph && chronicle index
 chronicle query impact Button --slice platform/entities/auth
 ```
+
+### Useful `init` flags
+
+| Flag | Meaning |
+|------|---------|
+| `--preset fsd-solo\|fsd-monorepo` | Slice layout (default: `fsd-monorepo`) |
+| `--tools cursor,claude,codex,kimi` | Which agent adapters to write (default: `cursor,kimi`) |
+| `--workspace-prefixes @org/,pkg-` | Pre-fill `imports.workspacePrefixes` |
+| `--force` | Overwrite existing config and skill templates |
+| `--no-gitignore` | Skip appending artifact paths to `.gitignore` |
+
+Global flags work **before or after** the command: `--config`, `--cwd`, `-h`/`--help`, `-v`/`--version`.
 
 ---
 
@@ -141,44 +155,48 @@ chronicle query impact Button --slice platform/entities/auth
 ## CLI reference
 
 ```bash
-# Generate artifacts
+# Generate artifacts (local / gitignored)
 chronicle graph              # Build call graph  → outputs.graph
 chronicle index              # Build agent index → outputs.index
 
-# Query (outputs JSON to stdout)
-chronicle query symbol NAME              # Find symbol in index
+# Query (JSON to stdout)
+chronicle query symbol NAME
 chronicle query symbol NAME --slice platform/entities/auth
 chronicle query symbol NAME --app platform
 chronicle query symbol NAME --file src/features/auth/lib/use-auth.ts
 
-chronicle query impact NAME              # Blast radius from graph
+chronicle query impact NAME
 chronicle query impact NAME --file <path>
+# --slice / --app on impact require the index artifact as well
 
-chronicle query slice SLICE_ID           # Slice metadata + exports
-chronicle query file RELATIVE_PATH       # Reverse deps for a file
+chronicle query slice SLICE_ID
+chronicle query file RELATIVE_PATH   # unknown files return an error (not empty success)
 
 # Scaffold
-chronicle init                                    # monorepo + cursor,kimi
-chronicle init --preset fsd-solo                  # solo project
-chronicle init --tools cursor,claude,codex,kimi   # all tools
-chronicle init --preset fsd-solo --tools claude   # solo + Claude Code only
+chronicle init
+chronicle init --preset fsd-solo --tools cursor,claude --force
+chronicle init --workspace-prefixes @myorg/ --no-gitignore
+
+# Meta
+chronicle --help
+chronicle --version
 ```
 
-Global options: `--config <path>`, `--cwd <path>`
+Global options (any position): `--config <path>`, `--cwd <path>`, `-h`/`--help`, `-v`/`--version`.
 
 ---
 
 ## Agent tool integrations
 
-`chronicle init --tools <list>` writes the per-tool config automatically. All tools use the same MCP server launched via `npx chronicle-mcp`.
+`chronicle init --tools <list>` writes per-tool config automatically. All tools use the same MCP server via `npx chronicle-mcp`.
 
 ### Cursor
 
-Writes `.cursor/mcp.json`. Tools available in Cursor agent: `query_symbol`, `query_impact`, `query_slice`, `query_file`.
+Writes `.cursor/mcp.json` and copies skills. Tools: `query_symbol`, `query_impact`, `query_slice`, `query_file` (read-only annotations). Query failures are surfaced as MCP tool errors (`isError: true`).
 
 ### Claude Code
 
-Writes project-scoped `.mcp.json`. The server receives the project root via `CHRONICLE_CONFIG` env using `${CLAUDE_PROJECT_DIR}` expansion.
+Writes project-scoped `.mcp.json`. The server receives the project root via `CHRONICLE_CONFIG` (supports `${CLAUDE_PROJECT_DIR}` expansion). Skills go to `.claude/skills`.
 
 ```json
 {
@@ -193,9 +211,11 @@ Writes project-scoped `.mcp.json`. The server receives the project root via `CHR
 }
 ```
 
+Invalid existing MCP JSON is backed up to `*.bak` before rewrite.
+
 ### Codex
 
-Appends to `.codex/config.toml`:
+Appends to `.codex/config.toml` and copies skills under `.codex/skills`.
 
 ```toml
 [mcp_servers.chronicle]
@@ -205,15 +225,12 @@ args = ["chronicle-mcp"]
 
 ### Kimi Code CLI
 
-Copies skill templates to `.kimi/skills/`. Plugin wiring still requires a manual `.kimi/plugins/<name>/plugin.json` pointing to `kimi-bridge.mjs` — see the plugin template in `templates/`.
+Copies skills to `.kimi/skills/` **and** writes `.kimi/plugins/chronicle-of-worlds/plugin.json` pointing at `kimi-bridge.mjs` (no manual plugin wiring).
 
 ### Manual MCP (any client)
 
 ```bash
-# Launch via npx (recommended — resolves from project)
 npx chronicle-mcp
-
-# Or via CHRONICLE_CONFIG env for non-standard locations
 CHRONICLE_CONFIG=/path/to/chronicle.config.json npx chronicle-mcp
 ```
 
@@ -230,12 +247,13 @@ All four tools accept optional `file`, `slice_id`, `app` filters for disambiguat
 | `query_slice` | `slice_id` | Slice metadata, exports, dependencies |
 | `query_file` | `path` | Reverse deps (who calls / imports this file) |
 
+Missing artifacts return a clear error: run `chronicle graph && chronicle index`.
+
 ---
 
 ## CI / git hooks (gitignore model)
 
-Artifacts are **local and gitignored** (`chronicle init` appends their paths to
-`.gitignore`). Freshness comes from hooks, not from committing JSON.
+Artifacts are **local and gitignored** (`chronicle init` appends their paths to `.gitignore`). Freshness comes from hooks, not from committing JSON.
 
 ```yaml
 # lefthook.yml
@@ -284,15 +302,12 @@ import {
 
 const { config, rootDir } = loadConfig({ cwd: process.cwd() });
 
-// Generate
 generateGraph({ config, rootDir });
 generateIndex({ config, rootDir });
 
-// Query
 const sym = querySymbol(config, rootDir, 'useAuth');
 const impact = queryImpact(config, rootDir, 'Button', { slice: 'platform/shared/ui' });
 
-// Preset utilities
 const { getSliceId, getSegment } = resolvePreset(config);
 console.log(getSliceId('/project/src/entities/auth/lib/use-auth.ts', '/project'));
 // → "entities/auth"
@@ -313,11 +328,23 @@ Drop a new file in `src/presets/` exporting `getSliceId`, `getSegment`, `getSlic
 - `import type { T }` (type-only) is not indexed
 - `export default` is only partially detected
 - Wrapper patterns like `useServerFn(fn)` obscure the callee name
+- Namespace imports are partially tracked
 - No incremental build — full rescan on every run (planned)
+- Files directly under an app/package `src` root (no layer/slice) are not assigned a `sliceId`
 
 ---
 
 ## Agent rules
 
-See [`AGENTS.md`](AGENTS.md) for the required agent workflow: query before editing exports, disambiguation patterns, known limits, and fallback grep strategy.
+See [`AGENTS.md`](AGENTS.md) for the required agent workflow: query before editing exports, disambiguation patterns, known limits, and fallback grep strategy. Skill templates ship under `templates/skills/` and are copied by `chronicle init`.
 
+---
+
+## Changelog (0.2.x)
+
+- **Gitignore model** — artifacts are local; `init` updates `.gitignore`; hooks regenerate on commit/merge/checkout
+- **CLI** — `--help` / `--version`; global flags in any position; `init --force`, `--no-gitignore`, `--workspace-prefixes`
+- **Kimi** — plugin manifest written automatically
+- **Query engine** — safer prototype-key lookups; clearer missing-artifact errors; `query file` errors on unknown paths; impact `--slice`/`--app` requires index
+- **MCP** — package version from `package.json`; read-only tool annotations; query errors as `isError`
+- **FSD monorepo preset** — ignore file-name segments that look like files (contain `.`) when deriving slice ids

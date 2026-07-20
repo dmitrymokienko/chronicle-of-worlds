@@ -6,7 +6,7 @@ description: Use when finding files, symbols, slices, or understanding project s
 # Agent Navigation Index
 
 ## Overview
-Flat symbol map and slice directory for FSD monorepos.
+Flat symbol map and slice directory for FSD solo projects and monorepos.
 
 📄 `index.json` (adjacent to this skill) — **local / gitignored**.
 If missing: `chronicle graph && chronicle index`.
@@ -18,10 +18,11 @@ If missing: `chronicle graph && chronicle index`.
 ```bash
 chronicle query symbol useAuth
 chronicle query symbol LoginButton --slice platform/entities/auth
+chronicle query symbol LoginButton --app platform
 chronicle query slice platform/entities/auth
 ```
 
-Use grep on `index.json` only as fallback.
+Prefer MCP `query_symbol` / `query_slice` when available. Use grep on `index.json` only as fallback.
 
 ---
 
@@ -32,7 +33,7 @@ Use grep on `index.json` only as fallback.
 | **Query symbol** | `chronicle query symbol <name>` |
 | **Query slice** | `chronicle query slice <sliceId>` |
 | **Filter duplicates** | `--slice`, `--app`, `--file` |
-| **Regenerate** | `chronicle index` (or `chronicle graph && chronicle index`) |
+| **Regenerate** | `chronicle graph && chronicle index` |
 
 ---
 
@@ -40,3 +41,4 @@ Use grep on `index.json` only as fallback.
 - ❌ Barrel hopping without querying symbol first
 - ❌ Assuming symbol uniqueness — check `sliceId`
 - ❌ Expecting artifacts in git — they are local; restore with one command
+- ❌ Loading the entire `index.json` into context — query instead
