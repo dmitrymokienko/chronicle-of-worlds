@@ -42,9 +42,11 @@ chronicle query symbol LoginButton --app platform
 
 1. Query impact for every export you will change (`query_impact` / `pnpm query impact`)
 2. Use `--file`, `--slice`, or `--app` when symbol names are duplicated
-3. Regenerate mid-session only if artifacts are stale: `chronicle graph` / `chronicle index`
+3. Regenerate mid-session only if artifacts are stale or missing: `chronicle graph` / `chronicle index`
 
-Pre-commit hooks regenerate artifacts automatically.
+Artifacts are **local and gitignored**. Hooks regenerate them on pre-commit
+(scoped to `*.ts`/`*.tsx`), and after `post-merge` / branch `post-checkout`.
+Fresh clone: `chronicle graph && chronicle index`.
 
 ## Commands
 

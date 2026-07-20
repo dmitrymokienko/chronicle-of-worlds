@@ -1,39 +1,59 @@
 /**
+ * @typedef {Object} TCliArgs
+ * @property {string | undefined} command First positional token.
+ * @property {string[]} commandArgs All tokens after the command, in original order
+ *   (command-specific flags like --preset/--tools/--file are parsed by the commands themselves).
+ * @property {string | undefined} configPath Value of --config.
+ * @property {string} cwd Value of --cwd (defaults to process.cwd()).
+ * @property {boolean} help --help/-h was passed.
+ * @property {boolean} version --version/-v was passed.
+ */
+
+/**
+ * Parses CLI arguments. Global flags (--config, --cwd, --help/-h, --version/-v)
+ * are recognized in ANY position — before or after the command.
  * @param {string[]} argv
+ * @returns {TCliArgs}
  */
 export function parseCliArgs(argv) {
-  const args = [...argv];
+  /** @type {string | undefined} */
+  let command;
+  const commandArgs = [];
   let configPath;
   let cwd = process.cwd();
-  let tools;
-  let preset;
+  let help = false;
+  let version = false;
 
-  while (args.length > 0) {
-    if (args[0] === "--config" && args[1]) {
-      configPath = args[1];
-      args.splice(0, 2);
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+
+    if (arg === "--config" || arg === "--cwd") {
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith("-")) {
+        throw new Error(`Option ${arg} requires a value`);
+      }
+      if (arg === "--config") {
+        configPath = value;
+      } else {
+        cwd = value;
+      }
+      i++;
       continue;
     }
-    if (args[0] === "--cwd" && args[1]) {
-      cwd = args[1];
-      args.splice(0, 2);
+    if (arg === "--help" || arg === "-h") {
+      help = true;
       continue;
     }
-    if (args[0] === "--tools" && args[1]) {
-      tools = args[1]
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean);
-      args.splice(0, 2);
+    if (arg === "--version" || arg === "-v") {
+      version = true;
       continue;
     }
-    if (args[0] === "--preset" && args[1]) {
-      preset = args[1];
-      args.splice(0, 2);
-      continue;
+    if (command === undefined) {
+      command = arg;
+    } else {
+      commandArgs.push(arg);
     }
-    break;
   }
 
-  return { configPath, cwd, args, tools, preset };
+  return { command, commandArgs, configPath, cwd, help, version };
 }

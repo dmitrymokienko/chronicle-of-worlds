@@ -12,6 +12,7 @@ export function getSliceId(filePath, rootDir) {
   if (parts[0] === "apps" && parts[2] === "src") {
     const app = parts[1];
     const layer = parts[3];
+    if (!layer || layer.includes(".")) return null;
     const next = parts[4];
     if (!next || next.includes(".")) return `${app}/${layer}`;
     return `${app}/${layer}/${next}`;
@@ -20,6 +21,7 @@ export function getSliceId(filePath, rootDir) {
   if (parts[0] === "packages" && parts[2] === "src") {
     const pkg = parts[1];
     const layer = parts[3];
+    if (!layer || layer.includes(".")) return null;
     const next = parts[4];
     if (!next || next.includes(".")) return `${pkg}/${layer}`;
     return `${pkg}/${layer}/${next}`;
@@ -54,7 +56,7 @@ export function getSegment(filePath, sliceId, rootDir, apps = []) {
   if (rel.startsWith(prefix + path.sep)) {
     const after = rel.slice(prefix.length + 1);
     const segment = after.split(path.sep)[0];
-    return segment || null;
+    return segment && !segment.includes(".") ? segment : null;
   }
   return null;
 }

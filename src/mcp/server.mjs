@@ -1,27 +1,18 @@
 #!/usr/bin/env node
+import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { findConfigPath, loadConfig } from "../config/load-config.mjs";
+import { resolveConfigOptions } from "../cli/resolve-config-options.mjs";
+import { loadConfig } from "../config/load-config.mjs";
 import { queryFile, queryImpact, querySlice, querySymbol } from "../query/query-engine.mjs";
 
-function resolveRepoRoot() {
-  const cwdFlag = process.argv.indexOf("--cwd");
-  if (cwdFlag !== -1 && process.argv[cwdFlag + 1]) {
-    return path.resolve(process.argv[cwdFlag + 1]);
-  }
-  const configFlag = process.argv.indexOf("--config");
-  if (configFlag !== -1 && process.argv[configFlag + 1]) {
-    return path.dirname(path.resolve(process.argv[configFlag + 1]));
-  }
-  const envConfig = process.env.CHRONICLE_CONFIG;
-  if (envConfig) {
-    return path.dirname(path.resolve(envConfig));
-  }
-  // When launched via `npx chronicle-mcp` from a project directory, use cwd
-  return findConfigPath(process.cwd()).configDir;
-}
+const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const PACKAGE_VERSION = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, "package.json"), "utf-8")).version;
+
+const TOOL_ANNOTATIONS = { readOnlyHint: true };
 
 function buildFilters(args) {
   const filters = {};
@@ -32,17 +23,25 @@ function buildFilters(args) {
   return filters;
 }
 
+/**
+ * Query-engine failures are returned as `{ error: string }` payloads; surface
+ * them as MCP tool errors (isError: true) instead of indistinguishable success.
+ *
+ * @param {Record<string, unknown>} result
+ */
 function jsonText(result) {
-  return {
+  const response = {
     content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
   };
+  if (result && typeof result === "object" && "error" in result) {
+    response.isError = true;
+  }
+  return response;
 }
-
-const repoRoot = resolveRepoRoot();
 
 let config, rootDir;
 try {
-  const result = loadConfig({ cwd: repoRoot });
+  const result = loadConfig(resolveConfigOptions());
   config = result.config;
   rootDir = result.rootDir;
 } catch (err) {
@@ -58,13 +57,14 @@ const filterFields = {
 
 const server = new McpServer({
   name: "chronicle-of-worlds",
-  version: "0.1.0",
+  version: PACKAGE_VERSION,
 });
 
 server.registerTool(
   "query_symbol",
   {
     description: "Find an exported symbol in the agent navigation index.",
+    annotations: TOOL_ANNOTATIONS,
     inputSchema: {
       name: z.string().describe("Symbol name to look up"),
       ...filterFields,
@@ -77,6 +77,7 @@ server.registerTool(
   "query_impact",
   {
     description: "Analyze blast radius (callers and dependents) for a symbol.",
+    annotations: TOOL_ANNOTATIONS,
     inputSchema: {
       name: z.string().describe("Symbol name to analyze"),
       ...filterFields,
@@ -89,6 +90,7 @@ server.registerTool(
   "query_slice",
   {
     description: "Show slice metadata and exported symbols for an FSD slice.",
+    annotations: TOOL_ANNOTATIONS,
     inputSchema: {
       slice_id: z.string().describe("Slice identifier, e.g. platform/entities/auth"),
     },
@@ -100,6 +102,7 @@ server.registerTool(
   "query_file",
   {
     description: "Show reverse dependencies and declarations for a file path.",
+    annotations: TOOL_ANNOTATIONS,
     inputSchema: {
       path: z.string().describe("Relative file path"),
     },

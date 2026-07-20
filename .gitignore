@@ -4,3 +4,4 @@ node_modules/
 .npmrc
 .chronicle/
 .chronicle-smoke-tmp/
+tests/__temp_init__/

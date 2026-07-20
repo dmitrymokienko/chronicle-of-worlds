@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import { matchesFileFilter, matchesSliceFilter, normalizeQueryFilters } from "./query-filters.mjs";
+import { matchesFileFilter, matchesSliceFilter, normalizePath, normalizeQueryFilters } from "./query-filters.mjs";
 
 /**
  * @typedef {import('./query-filters.mjs').TQueryFilters} TQueryFilters
  */
+
+const ARTIFACT_HINT = "Artifacts are local (often gitignored). Run: chronicle graph && chronicle index";
 
 /**
  * @param {import('../config/defaults.mjs').TChronicleConfig} config
@@ -54,6 +56,17 @@ function loadJson(filePath) {
 }
 
 /**
+ * Own-property lookup that ignores Object.prototype keys (__proto__, etc.).
+ * @param {Record<string, unknown> | null | undefined} dict
+ * @param {string} key
+ */
+function ownEntry(dict, key) {
+  if (!dict || typeof dict !== "object") return undefined;
+  if (!Object.hasOwn(dict, key)) return undefined;
+  return dict[key];
+}
+
+/**
  * @param {unknown} symbol
  * @param {TQueryFilters} filters
  */
@@ -75,10 +88,10 @@ export function querySymbol(config, rootDir, name, filters = {}) {
   const normalizedFilters = normalizeQueryFilters(filters);
   const indexPath = resolveIndexPath(config, rootDir);
   const index = loadJson(indexPath);
-  if (!index) return { error: "Index not found. Run: chronicle index" };
+  if (!index) return { error: `Index not found. ${ARTIFACT_HINT}` };
 
-  const symbol = index.symbols[name];
-  if (!symbol) return { error: `Symbol "${name}" not found in agent index` };
+  const symbol = ownEntry(index.symbols, name);
+  if (symbol === undefined) return { error: `Symbol "${name}" not found in agent index` };
 
   if (Array.isArray(symbol)) {
     const results = symbol.filter((entry) => symbolMatchesFilters(entry, normalizedFilters));
@@ -93,11 +106,13 @@ export function querySymbol(config, rootDir, name, filters = {}) {
   }
 
   const result = { query: "symbol", name, filters: normalizedFilters, symbol };
-  if (symbol.sliceId && index.slices[symbol.sliceId]) {
+  const sliceId = /** @type {{ sliceId?: string }} */ (symbol).sliceId;
+  const slice = sliceId ? ownEntry(index.slices, sliceId) : undefined;
+  if (sliceId && slice) {
     result.slice = {
-      app: index.slices[symbol.sliceId].app,
-      layer: index.slices[symbol.sliceId].layer,
-      dependencies: index.slices[symbol.sliceId].dependencies,
+      app: /** @type {{ app?: string }} */ (slice).app,
+      layer: /** @type {{ layer?: string }} */ (slice).layer,
+      dependencies: /** @type {{ dependencies?: string[] }} */ (slice).dependencies,
     };
   }
   return result;
@@ -113,10 +128,17 @@ export function queryImpact(config, rootDir, name, filters = {}) {
   const normalizedFilters = normalizeQueryFilters(filters);
   const graphPath = resolveGraphPath(config, rootDir);
   const graph = loadJson(graphPath);
-  if (!graph) return { error: "Graph not found. Run: chronicle graph" };
+  if (!graph) return { error: `Graph not found. ${ARTIFACT_HINT}` };
 
+  const needsIndex = Boolean(normalizedFilters.slice || normalizedFilters.app);
   const indexPath = resolveIndexPath(config, rootDir);
-  const index = loadJson(indexPath);
+  const index = needsIndex ? loadJson(indexPath) : null;
+
+  if (needsIndex && !index) {
+    return {
+      error: `Index not found (required for --slice/--app filters). ${ARTIFACT_HINT}`,
+    };
+  }
 
   let matches = graph.functions.filter((f) => f.name === name);
 
@@ -124,13 +146,13 @@ export function queryImpact(config, rootDir, name, filters = {}) {
     matches = matches.filter((m) => matchesFileFilter(m.file, normalizedFilters));
   }
 
-  if ((normalizedFilters.slice || normalizedFilters.app) && index) {
+  if (needsIndex && index) {
+    const symbol = ownEntry(index.symbols, name);
     matches = matches.filter((m) => {
-      const symbol = index.symbols[name];
       if (Array.isArray(symbol)) {
         return symbol.some((entry) => entry.file === m.file && symbolMatchesFilters(entry, normalizedFilters));
       }
-      if (symbol?.file === m.file) {
+      if (symbol && typeof symbol === "object" && /** @type {{ file?: string }} */ (symbol).file === m.file) {
         return symbolMatchesFilters(symbol, normalizedFilters);
       }
       return matchesSliceFilter(graphSliceIdForFile(index, m.file), normalizedFilters);
@@ -160,7 +182,8 @@ export function queryImpact(config, rootDir, name, filters = {}) {
  * @param {string} file
  */
 function graphSliceIdForFile(index, file) {
-  for (const info of Object.values(index.symbols ?? {})) {
+  for (const [symName, info] of Object.entries(index.symbols ?? {})) {
+    if (!Object.hasOwn(index.symbols, symName)) continue;
     if (Array.isArray(info)) {
       const match = info.find((entry) => entry.file === file);
       if (match?.sliceId) return match.sliceId;
@@ -179,18 +202,19 @@ function graphSliceIdForFile(index, file) {
 export function querySlice(config, rootDir, sliceId) {
   const indexPath = resolveIndexPath(config, rootDir);
   const index = loadJson(indexPath);
-  if (!index) return { error: "Index not found. Run: chronicle index" };
+  if (!index) return { error: `Index not found. ${ARTIFACT_HINT}` };
 
-  const slice = index.slices[sliceId];
-  if (!slice) return { error: `Slice "${sliceId}" not found` };
+  const slice = ownEntry(index.slices, sliceId);
+  if (slice === undefined) return { error: `Slice "${sliceId}" not found` };
 
   const sliceSymbols = [];
-  for (const [symName, info] of Object.entries(index.symbols)) {
+  for (const [symName, info] of Object.entries(index.symbols ?? {})) {
+    if (!Object.hasOwn(index.symbols, symName)) continue;
     if (Array.isArray(info)) {
       for (const variant of info) {
         if (variant.sliceId === sliceId) sliceSymbols.push({ name: symName, ...variant });
       }
-    } else if (info.sliceId === sliceId) {
+    } else if (info && typeof info === "object" && /** @type {{ sliceId?: string }} */ (info).sliceId === sliceId) {
       sliceSymbols.push({ name: symName, ...info });
     }
   }
@@ -206,12 +230,15 @@ export function querySlice(config, rootDir, sliceId) {
 export function queryFile(config, rootDir, filePath) {
   const graphPath = resolveGraphPath(config, rootDir);
   const graph = loadJson(graphPath);
-  if (!graph) return { error: "Graph not found. Run: chronicle graph" };
+  if (!graph) return { error: `Graph not found. ${ARTIFACT_HINT}` };
 
-  const normalized = filePath.replace(/^\.\//, "");
+  const normalized = normalizePath(filePath);
+  if (!normalized) {
+    return { error: "Missing file path. Usage: chronicle query file <relative-path>" };
+  }
 
-  const reverseDependents = graph.reverse.dependents[normalized] || [];
-  const reverseCallers = graph.reverse.callers[normalized] || [];
+  const reverseDependents = ownEntry(graph.reverse?.dependents, normalized);
+  const reverseCallers = ownEntry(graph.reverse?.callers, normalized);
   const declarations = graph.functions
     .filter((f) => f.file === normalized)
     .map((d) => ({
@@ -222,10 +249,21 @@ export function queryFile(config, rootDir, filePath) {
       dependentsCount: d.dependents.length,
     }));
 
+  const hasReverse =
+    (Array.isArray(reverseDependents) && reverseDependents.length > 0) ||
+    (Array.isArray(reverseCallers) && reverseCallers.length > 0);
+
+  if (!hasReverse && declarations.length === 0) {
+    return { error: `File "${normalized}" not found in call graph` };
+  }
+
   return {
     query: "file",
     file: normalized,
-    reverse: { dependents: reverseDependents, callers: reverseCallers },
+    reverse: {
+      dependents: Array.isArray(reverseDependents) ? reverseDependents : [],
+      callers: Array.isArray(reverseCallers) ? reverseCallers : [],
+    },
     declarations,
   };
 }

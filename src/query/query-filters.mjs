@@ -3,9 +3,11 @@
  */
 
 /**
+ * Normalizes a file path argument: strips a leading "./" and converts
+ * backslashes to forward slashes. Returns undefined for empty input.
  * @param {string} [value]
  */
-function normalizePath(value) {
+export function normalizePath(value) {
   if (!value) return undefined;
   return value.replace(/^\.\//, "").replace(/\\/g, "/");
 }

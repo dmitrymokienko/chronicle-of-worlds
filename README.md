@@ -232,21 +232,37 @@ All four tools accept optional `file`, `slice_id`, `app` filters for disambiguat
 
 ---
 
-## CI / pre-commit integration
+## CI / git hooks (gitignore model)
 
-Regenerate artifacts on every commit so agents always have fresh data:
+Artifacts are **local and gitignored** (`chronicle init` appends their paths to
+`.gitignore`). Freshness comes from hooks, not from committing JSON.
 
 ```yaml
 # lefthook.yml
 pre-commit:
   jobs:
-    - name: Generate Call Graph
-      run: chronicle graph && git add .chronicle/analyze-impact/graph.json
-    - name: Generate Agent Index
-      run: chronicle index && git add .chronicle/agent-navigation/index.json
+    - name: Generate Chronicle artifacts
+      glob:
+        - "*.{ts,tsx}"
+        - "**/*.{ts,tsx}"
+      run: chronicle graph && chronicle index
+
+post-merge:
+  jobs:
+    - name: Regenerate Chronicle artifacts
+      run: chronicle graph && chronicle index
+
+post-checkout:
+  jobs:
+    - name: Regenerate Chronicle artifacts
+      # {3} is 1 for branch checkout, 0 for file checkout
+      run: |
+        if [ "{3}" = "1" ]; then
+          chronicle graph && chronicle index
+        fi
 ```
 
-Or as a combined step:
+Fresh clone / missing artifacts:
 
 ```bash
 chronicle graph && chronicle index

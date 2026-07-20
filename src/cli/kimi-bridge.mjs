@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
  * Kimi plugin bridge: reads JSON params from stdin, runs chronicle query.
- * Usage: node kimi-bridge.mjs <symbol|impact|slice|file> [--cwd <repoRoot>]
+ * Usage: node kimi-bridge.mjs <symbol|impact|slice|file> [--cwd <repoRoot>] [--config <path>]
  */
 import fs from "node:fs";
-import path from "node:path";
-import { findConfigPath, loadConfig } from "../config/load-config.mjs";
+import { loadConfig } from "../config/load-config.mjs";
 import { queryFile, queryImpact, querySlice, querySymbol } from "../query/query-engine.mjs";
+import { resolveConfigOptions } from "./resolve-config-options.mjs";
 
 const PARAM_KEYS = {
   symbol: "name",
@@ -16,18 +16,13 @@ const PARAM_KEYS = {
 };
 
 function readParams() {
-  const raw = fs.readFileSync(0, "utf8").trim();
-  if (!raw) return {};
-  return JSON.parse(raw);
-}
-
-function resolveRepoRoot() {
-  const cwdFlag = process.argv.indexOf("--cwd");
-  if (cwdFlag !== -1 && process.argv[cwdFlag + 1]) {
-    return path.resolve(process.argv[cwdFlag + 1]);
+  try {
+    const raw = fs.readFileSync(0, "utf8").trim();
+    if (!raw) return {};
+    return JSON.parse(raw);
+  } catch (error) {
+    return { error: `Invalid JSON on stdin: ${error instanceof Error ? error.message : String(error)}` };
   }
-  // When installed via npm, fall back to process.cwd() (the project root)
-  return findConfigPath(process.cwd()).configDir;
 }
 
 function buildFilters(params) {
@@ -41,15 +36,19 @@ function buildFilters(params) {
 
 const command = process.argv[2];
 const params = readParams();
-const repoRoot = resolveRepoRoot();
 const paramKey = PARAM_KEYS[command];
-const arg = paramKey ? params[paramKey] : undefined;
+
+if (params.error) {
+  console.log(JSON.stringify({ error: params.error }));
+  process.exit(0);
+}
 
 if (!command || !paramKey) {
   console.log(JSON.stringify({ error: `Unknown bridge command: ${command}` }));
   process.exit(0);
 }
 
+const arg = params[paramKey];
 if (!arg || typeof arg !== "string") {
   console.log(JSON.stringify({ error: `Missing required parameter for ${command}` }));
   process.exit(0);
@@ -57,7 +56,7 @@ if (!arg || typeof arg !== "string") {
 
 let result;
 try {
-  const { config, rootDir } = loadConfig({ cwd: repoRoot });
+  const { config, rootDir } = loadConfig(resolveConfigOptions());
   const filters = buildFilters(params);
 
   switch (command) {

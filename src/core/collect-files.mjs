@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const ALLOWED_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs"]);
+const ALLOWED_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx"]);
 
 /**
  * @param {string} dir

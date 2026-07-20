@@ -1,6 +1,6 @@
 {
   "name": "chronicle-of-worlds",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Call graph and agent navigation index for Feature-Sliced Design projects. Gives AI agents precise impact analysis and symbol navigation in FSD codebases.",
   "keywords": [
     "fsd",
@@ -31,8 +31,8 @@
   "sideEffects": false,
   "type": "module",
   "bin": {
-    "chronicle": "./src/cli/main.mjs",
-    "chronicle-mcp": "./src/mcp/server.mjs"
+    "chronicle": "src/cli/main.mjs",
+    "chronicle-mcp": "src/mcp/server.mjs"
   },
   "exports": {
     ".": "./src/index.mjs",
@@ -53,7 +53,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.29.0",
-    "typescript": ">=5.0.0",
+    "typescript": ">=5.0.0 <7",
     "zod": ">=3.0.0"
   },
   "devDependencies": {

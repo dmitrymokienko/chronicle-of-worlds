@@ -92,6 +92,24 @@ test('getSegment: should extract segment from slice path', () => {
   assert.equal(getSegment(filePath, 'platform/entities/auth', ROOT_DIR, ['platform', 'landing', 'pwa']), 'lib');
 });
 
+test('getSliceId: should return null for files directly under app/package src root', () => {
+  assert.equal(getSliceId(path.join(ROOT_DIR, 'apps/platform/src/router.tsx'), ROOT_DIR), null);
+  assert.equal(getSliceId(path.join(ROOT_DIR, 'apps/landing/src/routeTree.gen.ts'), ROOT_DIR), null);
+  assert.equal(getSliceId(path.join(ROOT_DIR, 'packages/ghost-dialog/src/Provider.tsx'), ROOT_DIR), null);
+});
+
+test('getSliceId: should keep sliceId for nested FSD paths (regression)', () => {
+  assert.equal(getSliceId(path.join(ROOT_DIR, 'apps/platform/src/features/auth/lib/use-auth.ts'), ROOT_DIR), 'platform/features/auth');
+});
+
+test('getSegment: should filter out file-name segments containing dots', () => {
+  const apps = ['platform', 'landing', 'pwa'];
+  assert.equal(getSegment(path.join(ROOT_DIR, 'apps/platform/src/entities/auth/lib/use-auth.ts'), 'platform/entities/auth', ROOT_DIR, apps), 'lib');
+  assert.equal(getSegment(path.join(ROOT_DIR, 'apps/platform/src/entities/auth/index.ts'), 'platform/entities/auth', ROOT_DIR, apps), null);
+  assert.equal(getSegment(path.join(ROOT_DIR, 'apps/platform/src/pages/not-found/404.tsx'), 'platform/pages/not-found', ROOT_DIR, apps), null);
+  assert.equal(getSegment(path.join(ROOT_DIR, 'packages/shared/src/lib/utils.ts'), 'shared/lib', ROOT_DIR, apps), null);
+});
+
 test('fsd-solo getSliceId: should extract sliceId from solo paths', () => {
   const root = '/project';
   assert.equal(soloGetSliceId(path.join(root, 'src/entities/auth/lib/use-auth.ts'), root), 'entities/auth');
